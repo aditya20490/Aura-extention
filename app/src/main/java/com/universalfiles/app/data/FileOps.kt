@@ -251,36 +251,3 @@ object FileActions {
         }
     }
 }
-
-object Templates {
-    private val HTML = """
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Page</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <h1>Hello</h1>
-  <script src="script.js"></script>
-</body>
-</html>
-""".trimIndent() + "\n"
-
-    fun content(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-        "html", "htm" -> HTML
-        "css" -> "* {\n  box-sizing: border-box;\n}\n\nbody {\n  margin: 0;\n  font-family: sans-serif;\n}\n"
-        "js" -> "'use strict';\n\nconsole.log('Hello');\n"
-        "json" -> "{\n  \n}\n"
-        "csv" -> "id,name,value\n1,Example,100\n"
-        "xml" -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root>\n  \n</root>\n"
-        "sql" -> "-- Query\nSELECT * FROM table_name;\n"
-        "md" -> "# Title\n\nWrite here.\n"
-        "py" -> "def main():\n    print(\"Hello\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
-        "yml", "yaml" -> "key: value\n"
-        "sh" -> "#!/bin/sh\n\n"
-        else -> ""
-    }
-}
