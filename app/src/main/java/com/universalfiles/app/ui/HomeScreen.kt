@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.universalfiles.app.AppViewModel
+import com.universalfiles.app.Overlay
 import com.universalfiles.app.data.*
 import java.io.File
 
@@ -117,6 +118,13 @@ fun HomeScreen(vm: AppViewModel, onRequestAccess: () -> Unit) {
                 }
             }
 
+            item {
+                Button(
+                    onClick = { vm.overlays.add(Overlay.Convert(null)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Photo converter") }
+            }
+
             item { SectionTitle("Storage") }
             items(vm.roots) { p -> StorageCard(p) { vm.openFolder(p.path) } }
 
@@ -132,7 +140,7 @@ fun HomeScreen(vm: AppViewModel, onRequestAccess: () -> Unit) {
                             Column {
                                 Text("Continue editing", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "${vm.tabs.size} open file(s)",
+                                    vm.tabs.first().name,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
