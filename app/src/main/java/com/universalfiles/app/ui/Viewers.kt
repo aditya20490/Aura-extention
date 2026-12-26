@@ -49,6 +49,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.universalfiles.app.AppViewModel
+import com.universalfiles.app.Overlay
 import com.universalfiles.app.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -290,6 +291,7 @@ fun ImageScreen(vm: AppViewModel, path: String) {
         actions = {
             MoreMenu(
                 listOf(
+                    "Convert format" to { vm.overlays.add(Overlay.Convert(path)); Unit },
                     "Details" to { info = true },
                     "Open with…" to { FileActions.openWith(ctx, file) },
                     "Share" to { FileActions.share(ctx, listOf(file)) }
