@@ -64,6 +64,13 @@ class EditorTab(val path: String) {
         value = new
     }
 
+    /** Whole-file change (delete, cut, paste) as its own undo step. */
+    fun setAll(text: String) {
+        lastEdit = 0L
+        edit(TextFieldValue(text, TextRange(0)))
+        lastEdit = 0L
+    }
+
     fun undo() {
         if (undoStack.isEmpty()) return
         redoStack.add(value)
