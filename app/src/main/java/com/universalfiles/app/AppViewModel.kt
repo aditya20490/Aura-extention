@@ -21,6 +21,7 @@ enum class MainTab { HOME, FILES, SETTINGS }
 
 sealed interface Overlay {
     object Editor : Overlay
+    data class Convert(val path: String?) : Overlay
     data class Pdf(val path: String) : Overlay
     data class Image(val path: String) : Overlay
     data class Media(val path: String, val video: Boolean) : Overlay
@@ -60,8 +61,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.getString("recents", "")!!.split('\n').filter { it.isNotBlank() }.forEach { recents.add(it) }
         prefs.getString("tabs", "")!!.split('\n')
             .filter { it.isNotBlank() && File(it).isFile }
-            .forEach { tabs.add(EditorTab(it)) }
-        activeTab = prefs.getInt("active_tab", 0).coerceIn(0, maxOf(0, tabs.size - 1))
+            .lastOrNull()?.let { tabs.add(EditorTab(it)) }
         refreshAccess()
     }
 
@@ -114,13 +114,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             overlays.add(Overlay.Info(f.absolutePath))
             return
         }
-        val idx = tabs.indexOfFirst { it.path == f.absolutePath }
-        if (idx >= 0) {
-            activeTab = idx
-        } else {
+        // One file per editor screen: opening another file replaces the current one.
+        val old = tabs.firstOrNull()
+        if (old?.path != f.absolutePath) {
+            if (old != null && old.dirty && old.loaded) viewModelScope.launch { old.save() }
+            tabs.clear()
             tabs.add(EditorTab(f.absolutePath))
-            activeTab = tabs.lastIndex
         }
+        activeTab = 0
         if (overlays.lastOrNull() != Overlay.Editor) overlays.add(Overlay.Editor)
         persistTabs()
     }
@@ -131,6 +132,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (i < activeTab) activeTab--
         activeTab = activeTab.coerceIn(0, maxOf(0, tabs.lastIndex))
         persistTabs()
+    }
+
+    /** Save button: writes the file and puts a copy directly in Download. */
+    suspend fun saveToDownload(tab: EditorTab) {
+        if (!tab.save()) {
+            toast("Save failed")
+            return
+        }
+        persistTabs()
+        val msg = withContext(Dispatchers.IO) {
+            try {
+                if (tab.file.parentFile?.canonicalPath != Downloads.dir.canonicalPath) {
+                    val id = "export:" + tab.path
+                    val last = prefs.getString(id, null)?.split('\n')
+                    // Reuse our earlier copy only if nobody has changed it since.
+                    val previous = last?.getOrNull(0)?.takeIf { Downloads.stamp(it) == last.getOrNull(1) }
+                    val bytes = tab.file.readBytes()
+                    val key = Downloads.save(ctx, tab.name, previous) { it.write(bytes) }
+                    prefs.edit().putString(id, key + "\n" + Downloads.stamp(key)).apply()
+                    "Saved to Download/" + if (key.startsWith("/")) File(key).name else tab.name
+                } else "Saved to Download/" + tab.name
+            } catch (e: Exception) {
+                "Download failed: " + e.message
+            }
+        }
+        toast(msg)
     }
 
     fun persistTabs() {
@@ -187,7 +214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     when {
                         f.exists() -> "exists"
                         isFolder -> { f.mkdirs(); null }
-                        else -> { f.writeText(Templates.content(clean)); null }
+                        else -> { f.createNewFile(); null }
                     }
                 } catch (e: Exception) {
                     e.message ?: "error"
