@@ -20,6 +20,7 @@ fun AppRoot(vm: AppViewModel, onRequestAccess: () -> Unit) {
     when (top) {
         null -> MainScaffold(vm, onRequestAccess)
         is Overlay.Editor -> EditorScreen(vm)
+        is Overlay.Convert -> ConvertScreen(vm, top.path)
         is Overlay.Pdf -> PdfScreen(vm, top.path)
         is Overlay.Image -> ImageScreen(vm, top.path)
         is Overlay.Media -> MediaScreen(vm, top.path, top.video)
