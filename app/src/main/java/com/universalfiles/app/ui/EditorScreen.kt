@@ -1,6 +1,9 @@
 package com.universalfiles.app.ui
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -99,7 +102,7 @@ fun EditorScreen(vm: AppViewModel) {
     var matchCase by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var gotoDlg by remember { mutableStateOf(false) }
-    var closeDlg by remember { mutableStateOf<Int?>(null) }
+    var leaveDlg by remember { mutableStateOf(false) }
     var mode by remember(tab.path) { mutableIntStateOf(0) }
     val holder = remember { LayoutHolder() }
     val vScroll = remember(tab.path) { ScrollState(0) }
@@ -115,8 +118,28 @@ fun EditorScreen(vm: AppViewModel) {
     }
 
     fun leave() {
-        vm.autoSave()
-        vm.closeOverlay()
+        if (tab.dirty && !s.autoSave.value) {
+            leaveDlg = true
+        } else {
+            vm.autoSave()
+            vm.closeOverlay()
+        }
+    }
+
+    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    fun copyAll(): Boolean = try {
+        clipboard.setPrimaryClip(ClipData.newPlainText(tab.name, tab.value.text))
+        true
+    } catch (e: Exception) {
+        vm.toast("Too large to copy")
+        false
+    }
+
+    fun pasteAll() {
+        val t = clipboard.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
+        if (t.isNullOrEmpty()) vm.toast("Clipboard is empty")
+        else tab.setAll(t.replace("\r\n", "\n"))
     }
 
     fun reveal(offset: Int) {
@@ -230,12 +253,7 @@ fun EditorScreen(vm: AppViewModel) {
         actions = {
             IconButton(onClick = { tab.undo() }, enabled = tab.canUndo) { Icon(Icons.Filled.Undo, "Undo") }
             IconButton(onClick = { tab.redo() }, enabled = tab.canRedo) { Icon(Icons.Filled.Redo, "Redo") }
-            IconButton(onClick = {
-                scope.launch {
-                    vm.toast(if (tab.save()) "Saved" else "Save failed")
-                    vm.persistTabs()
-                }
-            }) { Icon(Icons.Filled.Save, "Save") }
+            IconButton(onClick = { scope.launch { vm.saveToDownload(tab) } }) { Icon(Icons.Filled.Save, "Save") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -257,29 +275,12 @@ fun EditorScreen(vm: AppViewModel) {
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            ScrollableTabRow(selectedTabIndex = idx, edgePadding = 0.dp) {
-                tabs.forEachIndexed { i, t ->
-                    Tab(
-                        selected = i == idx,
-                        onClick = {
-                            vm.activeTab = i
-                            vm.persistTabs()
-                        },
-                        text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    t.name + if (t.dirty) " •" else "",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 140.dp)
-                                )
-                                IconButton(
-                                    onClick = { if (t.dirty) closeDlg = i else vm.closeTab(i) },
-                                    modifier = Modifier.size(28.dp)
-                                ) { Icon(Icons.Filled.Close, "Close tab", Modifier.size(16.dp)) }
-                            }
-                        }
-                    )
+            if (mode == 0 && tab.loaded) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(onClick = { if (copyAll()) vm.toast("Copied all") }) { Text("Copy all") }
+                    TextButton(onClick = { if (copyAll()) tab.setAll("") }) { Text("Cut all") }
+                    TextButton(onClick = { pasteAll() }) { Text("Paste all") }
+                    TextButton(onClick = { tab.setAll("") }) { Text("Delete all") }
                 }
             }
 
@@ -335,35 +336,27 @@ fun EditorScreen(vm: AppViewModel) {
         )
     }
 
-    closeDlg?.let { i ->
-        val t = tabs.getOrNull(i)
-        if (t == null) {
-            closeDlg = null
-        } else {
-            AlertDialog(
-                onDismissRequest = { closeDlg = null },
-                title = { Text("Unsaved changes") },
-                text = { Text("Save changes to ${t.name} before closing?") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        closeDlg = null
-                        scope.launch {
-                            t.save()
-                            vm.closeTab(i)
-                        }
-                    }) { Text("Save") }
-                },
-                dismissButton = {
-                    Row {
-                        TextButton(onClick = {
-                            closeDlg = null
-                            vm.closeTab(i)
-                        }) { Text("Discard") }
-                        TextButton(onClick = { closeDlg = null }) { Text("Cancel") }
+    if (leaveDlg) {
+        AlertDialog(
+            onDismissRequest = { leaveDlg = false },
+            title = { Text("Unsaved changes") },
+            text = { Text("Save changes to ${tab.name}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    leaveDlg = false
+                    scope.launch {
+                        vm.saveToDownload(tab)
+                        if (!tab.dirty) vm.closeOverlay()
                     }
-                }
-            )
-        }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    leaveDlg = false
+                    vm.closeTab(0)
+                }) { Text("Discard") }
+            }
+        )
     }
 }
 
