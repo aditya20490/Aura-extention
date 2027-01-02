@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,7 @@ fun AppRoot(vm: AppViewModel, onRequestAccess: () -> Unit) {
     when (top) {
         null -> MainScaffold(vm, onRequestAccess)
         is Overlay.Editor -> EditorScreen(vm)
+        is Overlay.Lrc -> vm.lrc?.let { session -> key(session) { LrcScreen(vm, session) } }
         is Overlay.Convert -> ConvertScreen(vm, top.path)
         is Overlay.Pdf -> PdfScreen(vm, top.path)
         is Overlay.Image -> ImageScreen(vm, top.path)
