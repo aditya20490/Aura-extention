@@ -21,6 +21,7 @@ enum class MainTab { HOME, FILES, SETTINGS }
 
 sealed interface Overlay {
     object Editor : Overlay
+    object Lrc : Overlay
     data class Convert(val path: String?) : Overlay
     data class Pdf(val path: String) : Overlay
     data class Image(val path: String) : Overlay
@@ -48,6 +49,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var browserPath by mutableStateOf(Storage.primaryRoot.absolutePath)
     val tabs = mutableStateListOf<EditorTab>()
     var activeTab by mutableIntStateOf(0)
+    var lrc by mutableStateOf<LrcSession?>(null)
+        private set
     var clipboard by mutableStateOf<Clip?>(null)
     val recents = mutableStateListOf<String>()
     var busy by mutableStateOf<String?>(null)
@@ -96,6 +99,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val p = f.absolutePath
+        if (!f.isDirectory && FileKinds.ext(f) == "lrc" && f.length() <= MAX_EDIT_BYTES) {
+            addRecent(p)
+            openLrc(p)
+            return
+        }
         when (FileKinds.detect(f)) {
             FileKind.FOLDER -> openFolder(p)
             FileKind.TEXT -> { addRecent(p); openInEditor(f) }
@@ -106,6 +114,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             FileKind.ARCHIVE -> { addRecent(p); overlays.add(Overlay.Archive(p)) }
             FileKind.OTHER -> { addRecent(p); overlays.add(Overlay.Info(p)) }
         }
+    }
+
+    // ---------- lyrics maker ----------
+
+    fun openLrc(path: String?) {
+        val current = lrc
+        if (current == null || current.sourcePath != path) {
+            if (current != null && (current.dirty || current.textEdited)) current.writeDraft(ctx.filesDir)
+            lrc = LrcSession(path)
+        }
+        overlays.remove(Overlay.Lrc)
+        overlays.add(Overlay.Lrc)
+    }
+
+    fun closeLrc() {
+        overlays.remove(Overlay.Lrc)
+        lrc = null
+    }
+
+    fun openLrcAsText(f: File) {
+        closeLrc()
+        tabs.removeAll { it.path == f.absolutePath }
+        openInEditor(f)
     }
 
     fun openInEditor(f: File) {
@@ -175,6 +206,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun autoSave() {
+        lrc?.let { if (it.dirty || it.textEdited) it.writeDraft(ctx.filesDir) }
         if (!settings.autoSave.value) return
         val dirty = tabs.filter { it.dirty && it.loaded }
         if (dirty.isEmpty()) return
