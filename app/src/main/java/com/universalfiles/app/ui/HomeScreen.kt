@@ -89,7 +89,7 @@ fun HomeScreen(vm: AppViewModel, onRequestAccess: () -> Unit) {
     }
     val templates = listOf(
         "index.html", "style.css", "script.js", "data.json", "data.csv",
-        "query.sql", "config.xml", "README.md", "main.py", "notes.txt"
+        "query.sql", "config.xml", "README.md", "main.py", "notes.txt", "lyrics.lrc"
     )
 
     Column(Modifier.fillMaxSize()) {
@@ -123,6 +123,13 @@ fun HomeScreen(vm: AppViewModel, onRequestAccess: () -> Unit) {
                     onClick = { vm.overlays.add(Overlay.Convert(null)) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Photo converter") }
+            }
+
+            item {
+                Button(
+                    onClick = { vm.openLrc(null) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Lyrics maker (LRC)") }
             }
 
             item { SectionTitle("Storage") }
