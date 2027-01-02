@@ -17,7 +17,7 @@ object FileKinds {
         "pyw", "java", "kt", "kts", "c", "h", "cpp", "hpp", "cc", "cs", "go", "rs", "php", "rb",
         "swift", "dart", "lua", "sh", "bash", "zsh", "bat", "ps1", "log", "tex", "gradle", "groovy",
         "scala", "gitignore", "gitattributes", "editorconfig", "vcf", "ics", "eml", "m3u", "m3u8",
-        "pls", "xspf", "url", "srt", "vtt", "diff", "patch", "rst", "dockerfile", "makefile", "r",
+        "pls", "xspf", "url", "srt", "vtt", "lrc", "diff", "patch", "rst", "dockerfile", "makefile", "r",
         "pl", "vue", "svelte", "lock", "csproj", "sln", "manifest"
     )
     private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif", "ico", "dng")
